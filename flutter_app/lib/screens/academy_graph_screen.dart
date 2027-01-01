@@ -36,67 +36,142 @@ class _AcademyGraphScreenState extends State<AcademyGraphScreen> {
         .where((e) => e.sourceId == selectedConcept.id || e.targetId == selectedConcept.id)
         .toList();
 
+    final recommendedId = c.nextRecommendedConceptId;
+    final recommendedConcept = CurriculumData.concepts.firstWhere(
+      (n) => n.id == recommendedId,
+      orElse: () => CurriculumData.concepts.first,
+    );
+    final recommendedStep = KnowledgeGraphWidget.stepNumberFor(recommendedId);
+    final recommendedLevel = KnowledgeGraphWidget.levelBadgeFor(recommendedId);
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Cabecera KPI + Onboarding
+          // Banner Guía Principal: Empieza aquí (de Básico Paso 1 a Avanzado Paso 12)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0F172A), Color(0xFF134E4A)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Wrap(
+              spacing: 14,
+              runSpacing: 12,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$recommendedLevel  •  TU PASO RECOMENDADO: PASO $recommendedStep DE 12',
+                      style: const TextStyle(
+                        color: Color(0xFF5EEAD4),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Siguiente meta: ${recommendedConcept.title}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      recommendedConcept.conceptPractice,
+                      style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12),
+                    ),
+                  ],
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () => c.startPracticeForConcept(recommendedConcept.id),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF14B8A6),
+                        foregroundColor: const Color(0xFF0F172A),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      ),
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: Text('Practicar Paso $recommendedStep'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        showDialog(
+                          context: context,
+                          builder: (_) => OnboardingDiagnosticDialog(controller: c),
+                        );
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Color(0xFF5EEAD4)),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                      ),
+                      icon: const Icon(Icons.tune_rounded, size: 17),
+                      label: Text(c.onboardingCompleted ? 'Recalibrar Nivel' : 'Test Diagnóstico'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          // Cabecera KPI
           Wrap(
             spacing: 12,
             runSpacing: 12,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _kpiCard('Territorios', 'T0 – T7', '8 áreas conectadas', const Color(0xFF0F766E)),
+              _kpiCard('Ruta Musical', 'Paso $recommendedStep / 12', 'De Básico a Avanzado', const Color(0xFF0F766E)),
               _kpiCard(
-                'Dominio Bayesiano',
+                'Dominio Global',
                 '${(c.overallMastery * 100).round()}%',
                 'Zona óptima: 75% – 80%',
                 const Color(0xFF0284C7),
               ),
               _kpiCard(
-                'Vida Media Memoria',
-                '${c.averageHalfLifeDays.toStringAsFixed(1)} d',
+                'Memoria Activa',
+                '${c.averageHalfLifeDays.toStringAsFixed(1)} días',
                 'Escala de 7 a 30+ días',
                 const Color(0xFF7C3AED),
               ),
               _kpiCard(
-                'Gamificación White Hat',
+                'Logros White Hat',
                 '${c.unlockedAchievementCodes.length} logros',
-                'Sentido • Maestría • Creatividad',
+                'Sentido • Maestría • Creación',
                 const Color(0xFFD97706),
-              ),
-              FilledButton.icon(
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (_) => OnboardingDiagnosticDialog(controller: c),
-                  );
-                },
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F172A),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                ),
-                icon: const Icon(Icons.tune_rounded, size: 18),
-                label: Text(c.onboardingCompleted ? 'Recalibrar Diagnóstico' : 'Iniciar Diagnóstico'),
               ),
             ],
           ),
           const SizedBox(height: 18),
-          // Grafo Interactivo T0-T7 + Inspector del Nodo (Layout Tablet 2 columnas)
+          // Mapa Progresivo Paso 1 -> Paso 12 + Inspector del Paso (Layout Tablet 2 columnas)
           LayoutBuilder(
             builder: (context, constraints) {
-              final wide = constraints.maxWidth >= 900;
+              final wide = constraints.maxWidth >= 960;
               final graphPanel = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Grafo de Conocimiento Musical (Red No Lineal T0–T7)',
+                    'Ruta de Aprendizaje Progresiva (Nivel 1 Básico → Nivel 5 Avanzado)',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Toca cualquier nodo para explorar su teoría, práctica, 4 competencias obligatorias y aristas tipificadas.',
+                    'Empieza por el Paso 1 (Sonido y Oído) y desciende nivel por nivel hasta Armonía Funcional y DAW.',
                     style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                   ),
                   const SizedBox(height: 10),
@@ -283,6 +358,8 @@ class _AcademyGraphScreenState extends State<AcademyGraphScreen> {
     EcosystemController c,
   ) {
     final territory = CurriculumData.territories.firstWhere((t) => t.id == concept.courseId);
+    final stepNum = KnowledgeGraphWidget.stepNumberFor(concept.id);
+    final levelBadge = KnowledgeGraphWidget.levelBadgeFor(concept.id);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -301,14 +378,23 @@ class _AcademyGraphScreenState extends State<AcademyGraphScreen> {
                   color: territory.color,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Text(concept.courseId,
+                child: Text('Paso $stepNum • ${concept.courseId}',
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  concept.title,
-                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      levelBadge,
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: territory.color),
+                    ),
+                    Text(
+                      concept.title,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                    ),
+                  ],
                 ),
               ),
             ],

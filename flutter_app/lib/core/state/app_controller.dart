@@ -84,8 +84,8 @@ class EcosystemController extends ChangeNotifier {
   List<int> activeMidiNotes = [60, 64, 67, 71];
   String activeSelectionLabel = 'CMaj7 (I en Do Mayor)';
 
-  // Estado del Grafo de Conocimiento y Motor Bayesiano
-  String selectedConceptId = 'C_T1_AUDIATION';
+  // Estado del Grafo de Conocimiento y Motor Bayesiano (inicia siempre en Paso 1: Inicio Musical)
+  String selectedConceptId = 'C_T0_HARMONICS';
   final Map<String, ConceptProgress> progressMap = {};
   final List<String> unlockedAchievementCodes = [];
 
@@ -370,19 +370,62 @@ class EcosystemController extends ChangeNotifier {
     return 1.0 / (1.0 + math.exp(-4.2 * (delta + 0.25)));
   }
 
+  static const List<String> _orderedCurriculumIds = [
+    'C_T0_HARMONICS',
+    'C_T0_ERGONOMICS',
+    'C_T1_AUDIATION',
+    'C_T1_VOCAL_DRILLS',
+    'C_T3_RHYTHM_METER',
+    'C_T2_MULTICLEF',
+    'C_T2_CAGED_BRIDGE',
+    'C_T4_SCALES_KEYS',
+    'C_T4_INTERVALS_MODES',
+    'C_T5_CHORDS_VOICINGS',
+    'C_T6_FUNCTIONAL_SURGERY',
+    'C_T7_CHORD_SCALE_DAW',
+  ];
+
+  String get nextRecommendedConceptId {
+    for (final cid in _orderedCurriculumIds) {
+      final m = progressMap[cid]?.masteryProbability ?? 0.0;
+      if (m < 0.75) return cid;
+    }
+    return _orderedCurriculumIds.last;
+  }
+
+  int _orderRank(String conceptId) {
+    final idx = _orderedCurriculumIds.indexOf(conceptId);
+    return idx >= 0 ? idx : 99;
+  }
+
   AdaptiveQuestion _pickOptimalQuestion({String? forceConceptId}) {
     final pool = forceConceptId != null
         ? CurriculumData.questions.where((q) => q.conceptId == forceConceptId).toList()
         : CurriculumData.questions;
-    final candidates = pool.isNotEmpty ? pool : CurriculumData.questions;
-    const targetSuccess = 0.775; // Centro de zona óptima 75% - 80%
-    AdaptiveQuestion best = candidates.first;
-    double bestDist = double.infinity;
+    if (pool.isNotEmpty && forceConceptId != null) {
+      return pool.first;
+    }
 
-    for (final q in candidates) {
+    // Orden progresivo de básico a avanzado: prioriza el nivel más básico aún no dominado (< 75%)
+    final sorted = [...CurriculumData.questions]
+      ..sort((a, b) => _orderRank(a.conceptId).compareTo(_orderRank(b.conceptId)));
+
+    final unmastered = sorted.where((q) {
+      final p = progressMap[q.conceptId]?.masteryProbability ?? 0.35;
+      return p < 0.75;
+    }).toList();
+
+    if (unmastered.isNotEmpty) {
+      return unmastered.first;
+    }
+
+    // Si todos superan 75%, elige el más cercano a la zona bayesiana óptima (75% - 80%)
+    const targetSuccess = 0.775;
+    AdaptiveQuestion best = sorted.first;
+    double bestDist = double.infinity;
+    for (final q in sorted) {
       final p = progressMap[q.conceptId]?.masteryProbability ?? 0.40;
-      final pred = _predictSuccess(p, q.difficulty);
-      final dist = (pred - targetSuccess).abs();
+      final dist = (_predictSuccess(p, q.difficulty) - targetSuccess).abs();
       if (dist < bestDist) {
         bestDist = dist;
         best = q;
@@ -401,20 +444,13 @@ class EcosystemController extends ChangeNotifier {
 
   void loadNextAdaptiveQuestion() {
     lastFeedback = null;
-    final currentId = currentQuestion?.id;
-    final rotated = CurriculumData.questions.where((q) => q.id != currentId).toList();
-    const targetSuccess = 0.775;
-    AdaptiveQuestion best = rotated.first;
-    double bestDist = double.infinity;
-    for (final q in rotated) {
-      final p = progressMap[q.conceptId]?.masteryProbability ?? 0.4;
-      final dist = (_predictSuccess(p, q.difficulty) - targetSuccess).abs();
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = q;
-      }
-    }
-    currentQuestion = best;
+    final sorted = [...CurriculumData.questions]
+      ..sort((a, b) => _orderRank(a.conceptId).compareTo(_orderRank(b.conceptId)));
+    final currentIdx = sorted.indexWhere((q) => q.id == currentQuestion?.id);
+    // Avanza ordenadamente al siguiente paso de básico -> avanzado
+    final nextIdx = currentIdx >= 0 ? (currentIdx + 1) % sorted.length : 0;
+    currentQuestion = sorted[nextIdx];
+    selectedConceptId = currentQuestion!.conceptId;
     notifyListeners();
   }
 

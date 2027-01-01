@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import '../core/curriculum/curriculum_data.dart';
 import '../core/music/music_theory.dart';
 import '../core/state/app_controller.dart';
+import '../visualizers/knowledge_graph_widget.dart';
 
-/// Sesión Adaptativa "Sound before Sight" calibrada en la Zona Bayesiana (75%–80%)
+/// Sesión Adaptativa "Sound before Sight" ordenada de Básico (Paso 1) a Avanzado (Paso 12)
 class AdaptiveSessionScreen extends StatelessWidget {
   final EcosystemController controller;
   const AdaptiveSessionScreen({super.key, required this.controller});
@@ -19,6 +20,8 @@ class AdaptiveSessionScreen extends StatelessWidget {
     final prog = c.progressMap[q.conceptId]!;
     final feedback = c.lastFeedback;
     final accuracyPct = c.sessionTrials == 0 ? 78 : ((c.sessionCorrect / c.sessionTrials) * 100).round();
+    final stepNum = KnowledgeGraphWidget.stepNumberFor(concept.id);
+    final levelBadge = KnowledgeGraphWidget.levelBadgeFor(concept.id);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -28,7 +31,7 @@ class AdaptiveSessionScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Barra superior de Contexto Auditivo (MLT) + Multiplicador Tonal
+              // Barra superior de Nivel/Paso + Contexto Auditivo (MLT) + Multiplicador Tonal
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -40,9 +43,9 @@ class AdaptiveSessionScreen extends StatelessWidget {
                   runSpacing: 10,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    _pill(Icons.auto_graph_rounded, 'Modo: ${q.gameMode}', const Color(0xFF14B8A6)),
-                    _pill(Icons.music_note_rounded, 'Tonalidad: ${c.activeKeyName} (Multiplicador)', const Color(0xFF38BDF8)),
-                    _pill(Icons.verified_rounded, 'Precisión sesión: $accuracyPct% (Objetivo 75–80%)', const Color(0xFFFBBF24)),
+                    _pill(Icons.stairs_rounded, '$levelBadge • Paso $stepNum/12', const Color(0xFF14B8A6)),
+                    _pill(Icons.music_note_rounded, 'Tonalidad: ${c.activeKeyName}', const Color(0xFF38BDF8)),
+                    _pill(Icons.verified_rounded, 'Precisión: $accuracyPct% (Meta 75–80%)', const Color(0xFFFBBF24)),
                     DropdownButton<ContextAuditoryMode>(
                       value: c.auditoryContext,
                       dropdownColor: const Color(0xFF1E293B),
@@ -79,7 +82,10 @@ class AdaptiveSessionScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -88,13 +94,12 @@ class AdaptiveSessionScreen extends StatelessWidget {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            '${concept.courseId} • ${q.competency.labelEs}',
+                            'Paso $stepNum (${concept.courseId}) • ${concept.title}',
                             style: const TextStyle(color: Color(0xFF0F766E), fontWeight: FontWeight.w800, fontSize: 12),
                           ),
                         ),
-                        const Spacer(),
                         Text(
-                          'Dominio nodo: ${(prog.masteryProbability * 100).round()}% • Vida media: ${prog.halfLifeDays}d',
+                          'Dominio: ${(prog.masteryProbability * 100).round()}% • Vida media: ${prog.halfLifeDays}d',
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
                         ),
                       ],
