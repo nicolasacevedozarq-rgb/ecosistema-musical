@@ -1,0 +1,15 @@
+{
+  "name": "ecosistema-musical",
+  "version": "1.0.0",
+  "description": "Ecosistema Exponencial de Teoría Musical y Armonía Moderna — Backend Node.js (TypeScript) + PostgreSQL y App Flutter Multiplataforma",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build:backend": "npm --prefix backend run build",
+    "test:backend": "npm --prefix backend test",
+    "dev:backend": "npm --prefix backend run dev",
+    "start": "node server.js",
+    "build:flutter:web": "cd flutter_app && flutter build web --release",
+    "build:flutter:apk": "cd flutter_app && flutter build apk --debug"
+  }
+}

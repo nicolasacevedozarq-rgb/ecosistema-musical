@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="Ecosistema Exponencial de Teoría Musical y Armonía Moderna">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Ecosistema Musical">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png"/>
+  <title>Ecosistema Musical — Teoría y Armonía Moderna</title>
+  <link rel="manifest" href="manifest.json">
+  <script>
+    // Motor Web Audio híbrido local de latencia cero (12-TET / 5-Limit JI / 7-Limit JI) + Drone -22 dB + Descarga MIDI/MusicXML
+    (function () {
+      let ctx = null;
+      let droneNodes = null;
+      let micStream = null;
+      let micRaf = null;
+
+      function ensureCtx() {
+        if (!ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          ctx = new AC();
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume();
+        }
+        return ctx;
+      }
+
+      window.EcosistemaAudio = {
+        playNotes: function (freqsJson, durationMs, gainVal, timbre) {
+          try {
+            const freqs = JSON.parse(freqsJson);
+            if (!Array.isArray(freqs) || freqs.length === 0) return;
+            const ac = ensureCtx();
+            const now = ac.currentTime;
+            const dur = Math.max(0.08, (durationMs || 650) / 1000);
+            const master = ac.createGain();
+            const perVoice = Math.min(0.45, (gainVal || 0.35) / Math.pow(freqs.length, 0.6));
+            master.gain.setValueAtTime(0.0001, now);
+            master.gain.linearRampToValueAtTime(perVoice, now + 0.012);
+            master.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+            master.connect(ac.destination);
+
+            freqs.forEach(function (f) {
+              const osc1 = ac.createOscillator();
+              const osc2 = ac.createOscillator();
+              const g2 = ac.createGain();
+              osc1.frequency.setValueAtTime(f, now);
+              osc2.frequency.setValueAtTime(f * 2, now);
+
+              if (timbre === 'guitar') {
+                osc1.type = 'triangle';
+                osc2.type = 'sine';
+                g2.gain.value = 0.25;
+              } else if (timbre === 'pure') {
+                osc1.type = 'sine';
+                osc2.type = 'sine';
+                g2.gain.value = 0.0;
+              } else if (timbre === 'click') {
+                osc1.type = 'square';
+                osc2.type = 'triangle';
+                g2.gain.value = 0.2;
+              } else {
+                osc1.type = 'triangle';
+                osc2.type = 'sine';
+                g2.gain.value = 0.18;
+              }
+
+              osc1.connect(master);
+              osc2.connect(g2);
+              g2.connect(master);
+
+              osc1.start(now);
+              osc2.start(now);
+              osc1.stop(now + dur + 0.03);
+              osc2.stop(now + dur + 0.03);
+            });
+          } catch (e) {
+            console.warn('Audio playback error:', e);
+          }
+        },
+
+        startDrone: function (freq, dbGain) {
+          this.stopDrone();
+          const ac = ensureCtx();
+          const now = ac.currentTime;
+          const linGain = Math.min(0.32, Math.max(0.02, Math.pow(10, (dbGain || -22) / 20)));
+          const gainNode = ac.createGain();
+          gainNode.gain.setValueAtTime(0.0001, now);
+          gainNode.gain.linearRampToValueAtTime(linGain, now + 0.25);
+
+          const filter = ac.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 820;
+
+          const o1 = ac.createOscillator();
+          const o2 = ac.createOscillator();
+          const o3 = ac.createOscillator();
+          o1.type = 'sawtooth';
+          o2.type = 'sine';
+          o3.type = 'triangle';
+          o1.frequency.value = freq || 130.81;
+          o2.frequency.value = (freq || 130.81) * 1.5; // 5ª justa
+          o3.frequency.value = (freq || 130.81) * 2.0; // 8ª
+
+          const g2 = ac.createGain(); g2.gain.value = 0.28;
+          const g3 = ac.createGain(); g3.gain.value = 0.16;
+
+          o1.connect(filter);
+          o2.connect(g2); g2.connect(filter);
+          o3.connect(g3); g3.connect(filter);
+          filter.connect(gainNode);
+          gainNode.connect(ac.destination);
+
+          o1.start(now); o2.start(now); o3.start(now);
+          droneNodes = { o1, o2, o3, gainNode };
+        },
+
+        stopDrone: function () {
+          if (droneNodes && ctx) {
+            try {
+              const now = ctx.currentTime;
+              droneNodes.gainNode.gain.cancelScheduledValues(now);
+              droneNodes.gainNode.gain.linearRampToValueAtTime(0.0001, now + 0.12);
+              droneNodes.o1.stop(now + 0.14);
+              droneNodes.o2.stop(now + 0.14);
+              droneNodes.o3.stop(now + 0.14);
+            } catch (_) {}
+          }
+          droneNodes = null;
+        },
+
+        downloadFile: function (filename, mimeType, base64Data) {
+          try {
+            const binary = atob(base64Data);
+            const len = binary.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+            const blob = new Blob([bytes], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+            return true;
+          } catch (e) {
+            console.warn('Download error:', e);
+            return false;
+          }
+        }
+      };
+    })();
+  </script>
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
